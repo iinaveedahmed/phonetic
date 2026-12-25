@@ -1,315 +1,195 @@
-// Modern JavaScript with improved functionality
-(function($) {
+// Page behaviour. Conversion itself lives in converter.js, the alphabets in dictionary.js.
+(() => {
     'use strict';
 
-    // Application state
-    const App = {
-        currentLanguage: '',
-        isInitialized: false,
-        
-        // Initialize the application
-        init() {
-            if (typeof db !== 'object' || !db) {
-                this.showError("Phonetic database is missing", 501);
-                return;
-            }
+    const DEFAULT_ALPHABET = 'NATO & International Aviation';
+    const UPDATE_DELAY = 150;
+    const EXAMPLE_TEXT = 'HELLO'; // Shown dimmed until something is typed
+    const FLIP_STAGGER = 45;
+    const MAX_FLIP_DELAY = 900; // Keeps long pasted text from taking ages to appear
+    const ANNOUNCE_DELAY = 1000; // Wait for a pause in typing before screen readers speak
 
-            this.populateLanguageSelect();
-            this.bindEvents();
-            this.showEmptyState();
-            this.isInitialized = true;
-            
-            // Add fade-in animation to main content
-            $('.converter-card').addClass('fade-in');
-        },
+    const textInput = document.getElementById('text');
+    const alphabetSelect = document.getElementById('type');
+    const resultBox = document.getElementById('result');
+    const copyButton = document.getElementById('copy-btn');
+    const copyIcon = document.getElementById('copy-icon');
+    const copyLabel = document.getElementById('copy-label');
+    const announcer = document.getElementById('announcer');
+    const status = document.getElementById('status');
 
-        // Populate the language selection dropdown
-        populateLanguageSelect() {
-            const $select = $('#type');
-            const languages = Object.keys(db);
-            
-            if (languages.length === 0) {
-                this.showError("No phonetic systems available", 502);
-                return;
-            }
+    let tokens = [];
+    let shownKeys = []; // One per element on the board, in order
+    let updateTimer;
+    let announceTimer;
+    let copiedTimer;
+    let notificationTimer;
 
-            // Add default option
-            $select.append($('<option>', {
-                value: '',
-                text: 'Select a phonetic system...'
-            }));
+    function createElement(tag, className, text) {
+        const element = document.createElement(tag);
+        if (className) element.className = className;
+        if (text !== undefined) element.textContent = text;
+        return element;
+    }
 
-            // Add language options
-            languages.forEach(language => {
-                $select.append($('<option>', {
-                    value: language,
-                    text: language
-                }));
-            });
+    function createIcon(name) {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+        svg.setAttribute('class', 'icon');
+        svg.setAttribute('aria-hidden', 'true');
+        use.setAttribute('href', `#icon-${name}`);
+        svg.append(use);
+        return svg;
+    }
 
-            // Set default to NATO if available
-            if (languages.includes("NATO & International Aviation")) {
-                $select.val("NATO & International Aviation");
-                this.currentLanguage = "NATO & International Aviation";
-            }
-        },
+    function announce(message, delay = 0) {
+        clearTimeout(announceTimer);
+        announceTimer = setTimeout(() => { announcer.textContent = message; }, delay);
+    }
 
-        // Bind event listeners
-        bindEvents() {
-            const $text = $('#text');
-            const $type = $('#type');
-            const $copyBtn = $('#copy-btn');
+    function createTokenElement(token) {
+        if (token.type === 'newline') return createElement('span', 'line-break');
+        if (token.type === 'space') return createElement('span', 'gap');
 
-            // Input events with debouncing for better performance
-            let updateTimeout;
-            $text.on('input keyup paste', () => {
-                clearTimeout(updateTimeout);
-                updateTimeout = setTimeout(() => this.updateResult(), 150);
-            });
+        const flap = createElement('span', token.word ? 'flap' : 'flap unmapped');
+        flap.append(createElement('span', 'flap-char', token.source));
+        if (token.word) flap.append(createElement('span', 'flap-word', token.word));
+        else flap.title = 'No phonetic equivalent';
+        return flap;
+    }
 
-            // Language change event
-            $type.on('change', () => {
-                this.currentLanguage = $type.val();
-                this.updateResult();
-            });
+    // Replaces only the part of the board that changed, so flaps already showing don't flip again
+    function renderBoard(shownTokens) {
+        const keys = shownTokens.map(token => JSON.stringify(token));
+        const shortest = Math.min(keys.length, shownKeys.length);
+        let start = 0;
+        while (start < shortest && keys[start] === shownKeys[start]) start++;
+        let end = 0;
+        while (end < shortest - start && keys.at(-1 - end) === shownKeys.at(-1 - end)) end++;
 
-            // Copy button functionality
-            $copyBtn.on('click', () => this.copyToClipboard());
+        const added = shownTokens.slice(start, keys.length - end).map(createTokenElement);
+        added.forEach((element, index) => {
+            element.style.setProperty('--delay', `${Math.min(index * FLIP_STAGGER, MAX_FLIP_DELAY)}ms`);
+        });
 
-            // Keyboard shortcuts
-            $(document).on('keydown', (e) => {
-                // Ctrl/Cmd + K to focus on input
-                if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
-                    e.preventDefault();
-                    $text.focus();
-                }
-                
-                // Ctrl/Cmd + C when result is focused
-                if ((e.ctrlKey || e.metaKey) && e.key === 'c' && 
-                    $('.result').is(':focus, :focus-within')) {
-                    e.preventDefault();
-                    this.copyToClipboard();
-                }
-            });
+        const current = Array.from(resultBox.children);
+        const next = current[current.length - end] || null;
+        current.slice(start, current.length - end).forEach(element => element.remove());
+        added.forEach(element => resultBox.insertBefore(element, next));
+        shownKeys = keys;
+    }
 
-            // Add focus management for accessibility
-            $text.on('focus', () => {
-                $('.input-group').first().addClass('focused');
-            }).on('blur', () => {
-                $('.input-group').first().removeClass('focused');
-            });
-        },
+    function describeCounts() {
+        const converted = tokens.filter(token => token.type === 'code')
+            .reduce((total, token) => total + token.source.length, 0);
+        const unmapped = tokens.filter(token => token.type === 'unmapped').length;
+        const summary = `${converted} character${converted === 1 ? '' : 's'} converted`;
+        return unmapped ? `${summary}, ${unmapped} without an equivalent` : summary;
+    }
 
-        // Update the phonetic result
-        updateResult() {
-            const text = $('#text').val().trim();
-            const language = this.currentLanguage || $('#type').val();
-            
-            if (!text || !language) {
-                this.showEmptyState();
-                return;
-            }
+    function updateResult() {
+        const text = textInput.value.trim();
+        const alphabet = db[alphabetSelect.value];
+        const isExample = text === '';
+        tokens = PhoneticConverter.convert(text, alphabet);
 
-            if (!db[language]) {
-                this.showError(`Language "${language}" not found`, 404);
-                return;
-            }
+        renderBoard(isExample ? PhoneticConverter.convert(EXAMPLE_TEXT, alphabet) : tokens);
+        resultBox.classList.toggle('is-example', isExample);
+        copyButton.hidden = isExample;
+        status.textContent = isExample ? `For example, ${EXAMPLE_TEXT}` : describeCounts();
+        announce(PhoneticConverter.toPlainText(tokens), ANNOUNCE_DELAY);
+    }
 
-            const result = this.convertToPhonetic(text, language);
-            this.displayResult(result);
-        },
+    function showError(message) {
+        document.querySelector('.notification')?.remove();
+        clearTimeout(notificationTimer);
 
-        // Convert text to phonetic representation
-        convertToPhonetic(text, language) {
-            const phoneticMap = db[language];
-            let result = '';
-            let charCount = 0;
+        const notification = createElement('div', 'notification');
+        notification.append(createIcon('alert'), createElement('span', '', message));
+        document.body.append(notification);
+        announce(message);
 
-            for (let i = 0; i < text.length; i++) {
-                const char = text[i];
-                
-                if (char === ' ') {
-                    result += '<span class="space-indicator">·</span>';
-                } else if (char === '\n') {
-                    result += '<br/>';
-                } else {
-                    const upperChar = char.toUpperCase();
-                    const phonetic = phoneticMap[upperChar];
-                    
-                    if (phonetic && phonetic.trim()) {
-                        result += `<span data-char="${char}" title="${char} = ${phonetic}">${phonetic}</span>`;
-                    } else {
-                        // For characters not in the phonetic alphabet, show the original character
-                        result += `<span data-char="${char}" class="original-char" title="No phonetic equivalent">${char}</span>`;
-                    }
-                    charCount++;
-                }
-            }
+        setTimeout(() => notification.classList.add('show'), 10);
+        notificationTimer = setTimeout(() => {
+            notification.classList.remove('show');
+            setTimeout(() => notification.remove(), 300);
+        }, 3000);
+    }
 
-            return { html: result, count: charCount };
-        },
+    function setCopied(copied) {
+        copyButton.classList.toggle('copied', copied);
+        copyIcon.setAttribute('href', copied ? '#icon-check' : '#icon-copy');
+        copyLabel.textContent = copied ? 'Copied' : 'Copy';
+    }
 
-        // Display the phonetic result
-        displayResult(result) {
-            const $result = $('.result');
-            const $copyBtn = $('#copy-btn');
-            
-            if (result.html) {
-                $result.html(result.html);
-                $copyBtn.show().prop('disabled', false);
-                
-                // Add character count info
-                if (result.count > 0) {
-                    $result.append(`<div class="result-info">${result.count} character${result.count !== 1 ? 's' : ''} converted</div>`);
-                }
-                
-                // Animate new spans
-                $result.find('span[data-char]').each((index, el) => {
-                    setTimeout(() => {
-                        $(el).addClass('fade-in');
-                    }, index * 50);
-                });
+    // For browsers or insecure pages without the Clipboard API
+    function legacyCopy(text) {
+        const previousFocus = document.activeElement;
+        const helper = createElement('textarea', 'sr-only');
+        helper.value = text;
+        document.body.append(helper);
+        helper.select();
+        const succeeded = document.execCommand('copy');
+        helper.remove();
+        previousFocus?.focus();
+        if (!succeeded) throw new Error('Copy command was rejected');
+    }
+
+    async function copyResult() {
+        if (tokens.length === 0) return;
+        const text = PhoneticConverter.toPlainText(tokens);
+
+        try {
+            if (navigator.clipboard && window.isSecureContext) {
+                await navigator.clipboard.writeText(text);
             } else {
-                this.showEmptyState();
+                legacyCopy(text);
             }
-        },
-
-        // Show empty state
-        showEmptyState() {
-            const $result = $('.result');
-            const $copyBtn = $('#copy-btn');
-            
-            $result.html(`
-                <div class="empty-state">
-                    <i class="fas fa-arrow-up"></i>
-                    <p>Start typing above to see phonetic conversion</p>
-                </div>
-            `);
-            $copyBtn.hide().prop('disabled', true);
-        },
-
-        // Copy result to clipboard
-        async copyToClipboard() {
-            const $result = $('.result');
-            const spans = $result.find('span[data-char]');
-            
-            if (spans.length === 0) {
-                this.showNotification('Nothing to copy', 'warning');
-                return;
-            }
-
-            // Extract text content from spans
-            let textToCopy = '';
-            spans.each((index, span) => {
-                const $span = $(span);
-                if ($span.hasClass('space-indicator')) {
-                    textToCopy += ' ';
-                } else {
-                    textToCopy += $span.text();
-                    if (index < spans.length - 1) textToCopy += ' ';
-                }
-            });
-
-            try {
-                if (navigator.clipboard && window.isSecureContext) {
-                    await navigator.clipboard.writeText(textToCopy);
-                } else {
-                    // Fallback for older browsers
-                    this.fallbackCopyToClipboard(textToCopy);
-                }
-                
-                this.showNotification('Copied to clipboard!', 'success');
-                this.animateCopyButton();
-            } catch (err) {
-                console.error('Failed to copy:', err);
-                this.showNotification('Failed to copy to clipboard', 'error');
-            }
-        },
-
-        // Fallback copy method for older browsers
-        fallbackCopyToClipboard(text) {
-            const textArea = document.createElement('textarea');
-            textArea.value = text;
-            textArea.style.position = 'fixed';
-            textArea.style.left = '-999999px';
-            textArea.style.top = '-999999px';
-            document.body.appendChild(textArea);
-            textArea.focus();
-            textArea.select();
-            
-            try {
-                document.execCommand('copy');
-            } catch (err) {
-                throw new Error('Fallback copy failed');
-            } finally {
-                document.body.removeChild(textArea);
-            }
-        },
-
-        // Animate copy button
-        animateCopyButton() {
-            const $btn = $('#copy-btn');
-            const originalHTML = $btn.html();
-            
-            $btn.html('<i class="fas fa-check"></i> Copied!');
-            $btn.addClass('copied');
-            
-            setTimeout(() => {
-                $btn.html(originalHTML);
-                $btn.removeClass('copied');
-            }, 2000);
-        },
-
-        // Show notification
-        showNotification(message, type = 'info') {
-            // Remove existing notifications
-            $('.notification').remove();
-            
-            const $notification = $(`
-                <div class="notification notification-${type}">
-                    <i class="fas fa-${type === 'success' ? 'check-circle' : type === 'warning' ? 'exclamation-triangle' : 'times-circle'}"></i>
-                    <span>${message}</span>
-                </div>
-            `);
-            
-            $('body').append($notification);
-            
-            setTimeout(() => {
-                $notification.addClass('show');
-            }, 10);
-            
-            setTimeout(() => {
-                $notification.removeClass('show');
-                setTimeout(() => $notification.remove(), 300);
-            }, 3000);
-        },
-
-        // Enhanced error handling
-        showError(message, code) {
-            console.error(`Error ${code}: ${message}`);
-            this.showNotification(`Error: ${message}`, 'error');
-            
-            // Send error report (if email function is implemented)
-            this.reportError(message, code);
-        },
-
-        // Error reporting (placeholder for future implementation)
-        reportError(message, code) {
-            // Log error for debugging
-            console.log(`Error Report - Code: ${code}, Message: ${message}`);
-            
-            // In a real implementation, you might send this to an error tracking service
-            // like Sentry, LogRocket, or a custom endpoint
+        } catch (error) {
+            console.error('Failed to copy:', error);
+            showError('Could not copy. Select the words and copy them instead.');
+            return;
         }
-    };
 
-    // Initialize app when DOM is ready
-    $(document).ready(() => {
-        App.init();
+        announce('Copied to clipboard');
+        setCopied(true);
+        clearTimeout(copiedTimer);
+        copiedTimer = setTimeout(() => setCopied(false), 2000);
+    }
+
+    function handleShortcut(event) {
+        if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
+        const key = event.key.toLowerCase();
+
+        if (key === 'k') {
+            event.preventDefault();
+            textInput.focus();
+        } else if (key === 'c' && document.activeElement === resultBox
+            && window.getSelection().isCollapsed) {
+            // With part of the result selected, the browser's own copy is what the user wants
+            event.preventDefault();
+            copyResult();
+        }
+    }
+
+    for (const name of Object.keys(db)) {
+        alphabetSelect.add(new Option(name, name));
+    }
+    alphabetSelect.value = DEFAULT_ALPHABET;
+
+    textInput.addEventListener('input', () => {
+        clearTimeout(updateTimer);
+        updateTimer = setTimeout(updateResult, UPDATE_DELAY);
     });
+    alphabetSelect.addEventListener('change', updateResult);
+    copyButton.addEventListener('click', copyResult);
+    for (const example of document.querySelectorAll('.example')) {
+        example.addEventListener('click', () => {
+            textInput.value = example.dataset.text;
+            updateResult();
+        });
+    }
+    document.addEventListener('keydown', handleShortcut);
 
-    // Expose App to global scope for debugging (optional)
-    window.PhoneticApp = App;
-
-})(jQuery);
-
+    updateResult(); // The browser may have restored text after a reload
+})();

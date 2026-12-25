@@ -3,11 +3,23 @@
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<title>Phonetic Me! - Modern Phonetic Transcription Tool</title>
-	<meta name="description" content="Free modern tool to transcribe English text into phonetic alphabets. Perfect for spelling out ticket numbers, license plates, flight IDs, and more with NATO, military, and custom phonetic systems.">
+	<title>Phonetic Me! - Spell text with the NATO and other phonetic alphabets</title>
+	<meta name="description" content="Free tool that spells out flight numbers, license plates and booking references in the NATO phonetic alphabet and nine others.">
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link href="style.css" rel="stylesheet">
-	<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-	<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+	<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+
+	<!-- Social sharing -->
+	<meta property="og:type" content="website">
+	<meta property="og:title" content="Phonetic Me!">
+	<meta property="og:description" content="Spell out ticket numbers, license plates and flight IDs with NATO and other phonetic alphabets.">
+	<meta property="og:url" content="https://iinaveedahmed.github.io/phonetic/">
+	<meta property="og:image" content="https://iinaveedahmed.github.io/phonetic/asst/twitter.jpg">
+	<meta property="og:image:alt" content="Departure board spelling BA4821 SYD in the NATO alphabet">
+	<meta property="og:image:width" content="1200">
+	<meta property="og:image:height" content="630">
+	<meta name="twitter:card" content="summary_large_image">
 
 	<!-- FAV -->
 	<link rel="apple-touch-icon" sizes="57x57" href="asst/apple-touch-icon-57x57.png">
@@ -31,105 +43,87 @@
 	<meta name="msapplication-TileColor" content="#0fbf96">
 	<meta name="msapplication-TileImage" content="asst/mstile-144x144.png">
 	<meta name="msapplication-config" content="asst/browserconfig.xml">
-	<meta name="theme-color" content="#0fbf96">
+	<meta name="theme-color" content="#22cfa7" media="(prefers-color-scheme: light)">
+	<meta name="theme-color" content="#07231c" media="(prefers-color-scheme: dark)">
 </head>
 <body>
-	<div class="app">
-		<main class="main">
-			<div class="container">
-				<div class="converter-card">
-					<div class="card-header">
-						<h2><i class="fas fa-language"></i> Text to Phonetic</h2>
-						<p>Convert any text into phonetic alphabets for clear pronunciation</p>
-					</div>
-					
-					<div class="input-section">
-						<div class="input-group">
-							<label for="text" class="input-label">
-								<i class="fas fa-edit"></i> Enter your text
-							</label>
-							<textarea 
-								name="text" 
-								id="text" 
-								placeholder="Type your text here... (e.g., ABC123, Flight BA4821)" 
-								autofocus
-								aria-label="Text input for phonetic conversion"
-							></textarea>
-						</div>
-						
-						<div class="input-group">
-							<label for="type" class="input-label">
-								<i class="fas fa-list"></i> Choose phonetic system
-							</label>
-							<div class="select-wrapper">
-								<select name="type" id="type" aria-label="Select phonetic alphabet system">
-								</select>
-								<i class="fas fa-chevron-down select-icon"></i>
-							</div>
-						</div>
-					</div>
+	<!-- Icons, drawn with <use href="#icon-..."> -->
+	<svg xmlns="http://www.w3.org/2000/svg" hidden>
+		<symbol id="icon-chevron-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+		<symbol id="icon-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></symbol>
+		<symbol id="icon-plane" viewBox="0 0 24 24"><path d="M12 2c1 0 1.5 1.5 1.5 3v4.5L21 14v2l-7.5-2v4.5L16 20.5V22l-4-1-4 1v-1.5l2.5-2V14L3 16v-2l7.5-4.5V5c0-1.5.5-3 1.5-3z"/></symbol>
+		<symbol id="icon-id-card" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="11" r="2"/><path d="M5 16c.5-1.5 1.5-2 3-2s2.5.5 3 2M14 10h5M14 14h5"/></symbol>
+		<symbol id="icon-ticket" viewBox="0 0 24 24"><path d="M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4zM14 6v2M14 11v2M14 16v2"/></symbol>
+		<symbol id="icon-check" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></symbol>
+		<symbol id="icon-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 7v6M12 17h.01"/></symbol>
+	</svg>
 
-					<div class="result-section">
-						<div class="result-header">
-							<h3><i class="fas fa-volume-up"></i> Phonetic Result</h3>
-							<button id="copy-btn" class="copy-btn" title="Copy to clipboard">
-								<i class="fas fa-copy"></i>
-							</button>
-						</div>
-						<div class="result" role="region" aria-label="Phonetic conversion result">
-							<div class="empty-state">
-								<i class="fas fa-arrow-up"></i>
-								<p>Start typing above to see phonetic conversion</p>
-							</div>
-						</div>
-					</div>
-				</div>
-
-				<div class="features">
-					<div class="feature-card">
-						<i class="fas fa-plane"></i>
-						<h3>Aviation</h3>
-						<p>Perfect for flight IDs and aviation communication</p>
-					</div>
-					<div class="feature-card">
-						<i class="fas fa-id-card"></i>
-						<h3>License Plates</h3>
-						<p>Spell out vehicle registration numbers clearly</p>
-					</div>
-					<div class="feature-card">
-						<i class="fas fa-ticket-alt"></i>
-						<h3>Reference Numbers</h3>
-						<p>Communicate ticket and booking numbers accurately</p>
-					</div>
-				</div>
-			</div>
-		</main>
-
-		<footer class="footer">
-			<div class="container">
-				<div class="footer-content">
-					<div class="footer-text">
-						© 2024 <span>Phonetic Me</span> - 
-						<a href="https://inatiqo.com/" target="_blank" rel="noopener">Inatiqo Pty Ltd</a>.
-						All rights reserved.
-					</div>
-				</div>
-			</div>
-		</footer>
+	<div class="waves" aria-hidden="true">
+		<span style="--i: 0"></span><span style="--i: 1"></span><span style="--i: 2"></span><span style="--i: 3"></span><span style="--i: 4"></span><span style="--i: 5"></span><span style="--i: 6"></span><span style="--i: 7"></span><span style="--i: 8"></span><span style="--i: 9"></span><span style="--i: 10"></span><span style="--i: 11"></span>
 	</div>
 
-	<script src="https://ajax.googleapis.com/ajax/libs/jquery/2.2.0/jquery.min.js"></script>
-	<script src="dictonary.json"></script>
+	<main class="container">
+		<header class="masthead">
+			<h1>Phonetic Me</h1>
+			<p>Spell it once and be understood, over the phone or over the radio.</p>
+		</header>
+
+		<div class="converter">
+			<div class="controls">
+				<div class="field">
+					<label for="text">Your text</label>
+					<textarea name="text" id="text" placeholder="Flight BA4821" autocomplete="off" spellcheck="false" autofocus></textarea>
+				</div>
+
+				<div class="field">
+					<label for="type">Phonetic alphabet</label>
+					<div class="select-wrapper">
+						<select name="type" id="type"></select>
+						<svg class="icon select-icon" aria-hidden="true"><use href="#icon-chevron-down"/></svg>
+					</div>
+				</div>
+
+				<div class="examples">
+					<span class="examples-label">Try one:</span>
+					<button type="button" class="example" data-text="BA4821">
+						<svg class="icon" aria-hidden="true"><use href="#icon-plane"/></svg>
+						Flight <strong>BA4821</strong>
+					</button>
+					<button type="button" class="example" data-text="SYD 177">
+						<svg class="icon" aria-hidden="true"><use href="#icon-id-card"/></svg>
+						License plate <strong>SYD 177</strong>
+					</button>
+					<button type="button" class="example" data-text="X7K9QP">
+						<svg class="icon" aria-hidden="true"><use href="#icon-ticket"/></svg>
+						Booking <strong>X7K9QP</strong>
+					</button>
+				</div>
+			</div>
+
+			<div class="board">
+				<div class="board-bar">
+					<p class="board-status" id="status"></p>
+					<button type="button" id="copy-btn" class="copy-btn" hidden>
+						<svg class="icon" aria-hidden="true"><use id="copy-icon" href="#icon-copy"/></svg>
+						<span id="copy-label">Copy</span>
+					</button>
+				</div>
+				<div class="result" id="result" role="region" tabindex="0" aria-label="Phonetic result"></div>
+			</div>
+		</div>
+	</main>
+
+	<footer class="footer">
+		<div class="container">
+			© 2024 Phonetic Me, <a href="https://inatiqo.com/" target="_blank" rel="noopener">Inatiqo Pty Ltd</a>.
+			Free software under the <a href="https://github.com/iinaveedahmed/phonetic/blob/gh-pages/LICENSE" target="_blank" rel="noopener">GNU GPL v3</a>.
+		</div>
+	</footer>
+
+	<div id="announcer" class="sr-only" role="status"></div>
+
+	<script src="dictionary.js"></script>
+	<script src="converter.js"></script>
 	<script src="process.js"></script>
-	<script> /*Google analytic code*/
-	  (function(i,s,o,g,r,a,m){i['GoogleAnalyticsObject']=r;i[r]=i[r]||function(){
-	  (i[r].q=i[r].q||[]).push(arguments)},i[r].l=1*new Date();a=s.createElement(o),
-	  m=s.getElementsByTagName(o)[0];a.async=1;a.src=g;m.parentNode.insertBefore(a,m)
-	  })(window,document,'script','//www.google-analytics.com/analytics.js','ga');
-
-	  ga('create', 'UA-54148453-4', 'auto');
-	  ga('send', 'pageview');
-	</script>
-
 </body>
 </html>
