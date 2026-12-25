@@ -2,10 +2,7 @@
 
 [![Live site](https://img.shields.io/website?url=https%3A%2F%2Fiinaveedahmed.github.io%2Fphonetic%2F&label=live%20site&up_message=online&up_color=22cfa7)](https://iinaveedahmed.github.io/phonetic/)
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue)](LICENSE)
-[![Last commit](https://img.shields.io/github/last-commit/iinaveedahmed/phonetic/gh-pages)](https://github.com/iinaveedahmed/phonetic/commits/gh-pages)
-![JavaScript](https://img.shields.io/badge/JavaScript-no%20framework-f7df1e?logo=javascript&logoColor=black)
-![Dependencies: none](https://img.shields.io/badge/dependencies-none-22cfa7)
-[![PRs welcome](https://img.shields.io/badge/PRs-welcome-ffcb45)](#contributing)
+![JavaScript: vanilla](https://img.shields.io/badge/JavaScript-vanilla-f7df1e?logo=javascript&logoColor=black)
 
 Spell out flight numbers, license plates and booking references in the NATO phonetic alphabet, or one of nine others.
 
